@@ -109,3 +109,20 @@ button.block { display: block; width: calc(100% - 24px); margin: 14px 12px 0; }
 .pad2 { padding: 4px 12px 8px; }
 input:focus-visible, button:focus-visible { outline: 3px solid var(--yel); outline-offset: 1px; }
 .note button, .warnbox button { border: 0.5px solid var(--navy); background: #fff; color: var(--navy); border-radius: 6px; padding: 5px 12px; font-size: 12px; min-height: 32px; margin-left: 4px; }
+/* reading values from analyzer photos */
+.photobar { display: flex; gap: 8px; padding: 8px 10px 0; }
+.pbtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0.5px solid var(--navy); color: var(--navy); background: #fff; border-radius: 8px; min-height: 44px; font-size: 13px; cursor: pointer; }
+.pbtn.main { background: var(--navy); color: #fff; }
+.photomsg:empty { display: none; }
+.pm { margin: 8px 10px 0; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.5; background: #E6F1FB; color: #0C447C; }
+.pm.ok { background: var(--okbg); color: var(--ok); }
+.pm.warn { background: var(--warnbg); color: var(--warn); }
+.pm .b { color: var(--bad); }
+.pm .bar { height: 5px; background: #cfd8e6; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.pm .bar i { display: block; height: 100%; background: var(--navy); transition: width .2s; }
+.pm .btns { padding: 8px 0 0; }
+.pm .btns button { flex: 0 1 auto; min-width: 90px; }
+input.chk { border: 2px solid #EF9F27 !important; background: #FFF4E5 !important; }
+.hd { position: relative; }
+.phbtn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: rgba(255, 255, 255, .7); color: var(--ink); border-radius: 4px; width: 30px; height: 24px; display: grid; place-items: center; padding: 0; }
+.photoview img { width: 100%; display: block; background: #222; min-height: 120px; }

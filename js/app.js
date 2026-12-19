@@ -22,6 +22,8 @@ const ICON = {
   practice: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
   rules: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>',
 };
+ICON.camera = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+ICON.image = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>';
 const PAGES = [['lab', 'Rotor lab'], ['trial', 'Trial'], ['corr', 'Correction'], ['job', 'Job'], ['practice', 'Practice'], ['rules', 'Rules']];
 
 // ---------- helpers on runs ----------
@@ -113,15 +115,18 @@ function dots() { const n = ui.panel[ui.page]; document.querySelectorAll('.dots 
 // ---------- readings card ----------
 function readingsCard(j, run, opts) {
   const idx = Math.min(ui.reading[run.id] || 0, run.rd.length - 1); ui.reading[run.id] = idx;
-  const r = run.rd[idx];
-  const blk = (k, lab, bg, fgc) => `<div class="blk"><div class="hd" style="background:${bg};color:${fgc}">${lab}</div>
-    <label class="r">Amplitude<span><input data-act="rd" data-k="${k}" data-f="a" value="${esc(r[k].a)}" inputmode="decimal" aria-label="${k} amplitude"><small>mm/s</small></span></label>
-    <label class="r">Phase<span><input data-act="rd" data-k="${k}" data-f="p" value="${esc(r[k].p)}" inputmode="decimal" aria-label="${k} phase"><small>/360</small></span></label></div>`;
-  const c = j.cfg;
+  const r = run.rd[idx], ck = r.chk || {};
+  const cls = on => on ? ' class="chk"' : '';
+  const blk = (k, lab, bg, fgc) => `<div class="blk"><div class="hd" style="background:${bg};color:${fgc}">${lab}${r.ph?.[k] ? `<button class="phbtn" data-act="viewphoto" data-id="${esc(r.ph[k])}" data-k="${k}" aria-label="See the ${k} photo">${ICON.camera}</button>` : ''}</div>
+    <label class="r">Amplitude<span><input data-act="rd" data-k="${k}" data-f="a" value="${esc(r[k].a)}" inputmode="decimal" aria-label="${k} amplitude"${cls(ck[k]?.a)}><small>mm/s</small></span></label>
+    <label class="r">Phase<span><input data-act="rd" data-k="${k}" data-f="p" value="${esc(r[k].p)}" inputmode="decimal" aria-label="${k} phase"${cls(ck[k]?.p)}><small>/360</small></span></label></div>`;
+  const c = j.cfg, msg = ui.photoMsg && ui.photoMsg.runId === run.id ? ui.photoMsg.html : '';
   return `<div class="card"><div class="ch">${opts.left || ''}<span class="ct">${esc(run.name)}</span>${opts.right || ''}</div>
+   <div class="photobar"><label class="pbtn main">${ICON.camera}<span>Take photo</span><input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label><label class="pbtn">${ICON.image}<span>Choose photos</span><input type="file" accept="image/*" multiple data-act="photo" hidden></label></div>
+   <div id="photomsg" class="photomsg">${msg}</div>
    <div class="rchips"><span class="sub2">Reading</span>${run.rd.map((_, i) => `<button data-act="rdi" data-i="${i}" class="${i === idx ? 'on' : ''}">${i + 1}</button>`).join('')}<button data-act="rdadd" aria-label="Add a repeat reading">+</button>${run.rd.length > 1 ? `<button data-act="rddel" class="del" aria-label="Delete this reading">${ICON.x}</button>` : ''}</div>
    <div class="two">${blk('V', `V · ${esc(c.vAng)}°`, '#f2c200', '#1b1600')}${blk('H', `H · ${esc(c.hAng)}°`, '#9FE1CB', '#04342C')}</div>
-   <label class="r sp">Speed<span><input data-act="rd" data-k="sp" value="${esc(r.sp)}" inputmode="decimal" aria-label="Speed"><small>Hz</small></span></label>
+   <label class="r sp">Speed<span><input data-act="rd" data-k="sp" value="${esc(r.sp)}" inputmode="decimal" aria-label="Speed"${cls(ck.sp)}><small>Hz</small></span></label>
    <div class="note" id="rdsum"></div>
    <div class="tags" id="chk"></div>${opts.after || ''}</div>`;
 }
@@ -177,7 +182,7 @@ function pageRuns(j, page) {
 }
 function pagePlaceholder(p) {
   const txt = {
-    job: ['Job and report', 'Coming in Stage 2: job details, photos (with reading from analyzer screen photos), and the PDF report in your company report layout.'],
+    job: ['Job and report', 'Coming in Stage 2: job details and the PDF report in your company report layout.'],
     practice: ['Practice rotor', 'Coming in Stage 3: a virtual machine with a hidden unbalance to practise balancing.'],
     rules: ['Field rules', 'Coming in Stage 3: the rules we worked out — sensor offset, direction, mirror, 30/30, speed, ISO limits.'],
   }[p];
@@ -427,6 +432,12 @@ function renderSheet() {
      <p class="note pad2">Lower G means tighter balance. Most fans and blowers use G6.3. ${M_ && n ? `Limits for ${M_} kg at ${n} rpm.` : 'Enter rotor mass and speed to see the limits.'}</p>
      ${M.G_GRADES.map(x => { const u = M_ && n ? 9549 * x.G * M_ / n : null; return `<button class="gopt ${String(c.G) === String(x.G) ? 'on' : ''}" data-act="gpick" data-v="${x.G}"><span class="t"><b>G${x.G}</b><b>${u ? fmt(u, 0) + ' g·mm' : ''}</b></span><span>${x.txt}</span></button>`; }).join('')}
      <button class="pri block" data-act="cfg">Back to Configuration</button></div>`;
+  } else if (ui.sheet === 'photo') {
+    el.innerHTML = `<div class="sheet photoview" role="dialog" aria-label="Analyzer photo"><div class="sh"><b>${esc(ui.photo.k || '')} photo</b><button class="ib" data-act="close" aria-label="Close">${ICON.x}</button></div>
+     <img id="phimg" alt="Photo of the analyzer screen"><p class="note pad2" id="phvals"></p></div>`;
+    { const rd = curRun().rd.find(x => x.ph && Object.values(x.ph).includes(ui.photo.id)), k = ui.photo.k;
+      if (rd && k) $('phvals').textContent = `In the app: ${k} ${rd[k].a || '?'} mm/s, phase ${rd[k].p || '?'}°, speed ${rd.sp || '?'} Hz. Orange boxes were hard to read.`; }
+    import('./photo.js').then(P => P.photoURL(ui.photo.id)).then(u => { const im = $('phimg'); if (im && u) { im.src = u; im.onload = () => URL.revokeObjectURL(u); } else if (im) im.alt = 'Photo not found on this phone'; }).catch(() => {});
   } else if (ui.sheet === 'jobs') {
     el.innerHTML = `<div class="sheet" role="dialog" aria-label="Jobs"><div class="sh"><b>Jobs on this phone</b><button class="ib" data-act="close" aria-label="Close">${ICON.x}</button></div>
      ${st.jobs.map(x => `<button class="jobrow ${x.id === st.cur ? 'on' : ''}" data-act="openjob" data-id="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.date)} · ${x.runs.length} runs</span></button>`).join('')}
@@ -434,6 +445,92 @@ function renderSheet() {
      <div class="btns"><button data-act="export">Export job file</button><label class="filebtn">Import job file<input type="file" accept=".json,application/json" data-act="import" hidden></label></div>
      <p class="note pad2">Jobs are saved only on this phone. Export a job file to back it up or send it to a colleague.</p></div>`;
   }
+}
+
+// ---------- reading values from analyzer photos ----------
+const runPhotos = r => r.rd.flatMap(rd => Object.values(rd.ph || {}));
+const dropPhotos = ids => { if (ids.length) import('./photo.js').then(P => P.deletePhotos(ids)).catch(() => {}); };
+function photoBox(html, cls = '') {
+  const el = $('photomsg'); if (el) el.innerHTML = `<div class="pm ${cls}">${html}</div>`;
+}
+function photoProgress(text, p) {
+  photoBox(`<div>${esc(text)}</div><div class="bar"><i style="width:${Math.round(Math.max(0.03, Math.min(1, p)) * 100)}%"></i></div>`);
+}
+let sensorWait = null;
+function askSensor(tag, r) {
+  return new Promise(res => {
+    sensorWait = res;
+    photoBox(`${esc(tag)}Read ${r.values.amp ?? '?'} mm/s ∠${r.values.phase ?? '?'}°, but could not tell the sensor from the photo. Which sensor is it?
+      <div class="btns"><button class="pri" data-act="pickV">V</button><button class="pri" data-act="pickH">H</button><button data-act="pickNone">Skip</button></div>`, 'warn');
+  });
+}
+const REASON = {
+  'no-screen': 'could not find the analyzer screen (the yellow plot). Take the photo straight on with the whole screen in the picture.',
+  'not-measurement': 'this is not a measurement screen. Take the photo on the screen showing Amplitude, Phase and Speed.',
+  'no-values': 'could not read the values. Hold the phone a little closer, keep it steady and avoid glare.',
+  'not-read': 'could not read Amplitude and Phase. Make sure the analyzer shows the measurement screen, then take the photo a little closer, steady and without glare.',
+};
+function runMismatch(run, pr) {
+  if (!pr) return '';
+  const isCorr = t => t === 'corr' || t === 'trim';
+  const n = +(run.name.match(/\d+/)?.[0] || 0);
+  const same = pr.type === run.type ? (run.type !== 'trial' || !pr.n || pr.n === n) : isCorr(pr.type) && isCorr(run.type);
+  if (same) return '';
+  const said = { free: 'Free run', trial: `Trial run ${pr.n || ''}`.trim(), corr: 'Balancing weight', trim: `Trim ${pr.n || ''}`.trim() }[pr.type];
+  return `the photo says "${said}" but you are filling ${run.name}. Check you are on the right run.`;
+}
+function applyReading(run, sensor, r, photoId, batch) {
+  const v = r.values, chk = new Set(r.check);
+  const start = Math.min(batch.start, run.rd.length - 1);
+  const empty = rd => rd[sensor].a === '' && rd[sensor].p === '';
+  let k = run.rd.findIndex((rd, n) => n >= start && empty(rd));
+  if (k < 0) k = run.rd.findIndex(empty);
+  if (k < 0) { run.rd.push(S.blankReading()); k = run.rd.length - 1; }
+  const rd = run.rd[k];
+  rd[sensor].a = v.amp != null ? String(v.amp) : '';
+  rd[sensor].p = v.phase != null ? v.phase.toFixed(1) : '';
+  rd.chk = rd.chk || {};
+  rd.chk[sensor] = { a: chk.has('amp') || v.amp == null, p: chk.has('phase') || v.phase == null };
+  if (v.speed != null) {
+    if (rd.sp === '') { rd.sp = v.speed.toFixed(2); rd.spN = 1; rd.chk.sp = chk.has('speed'); }
+    else if (rd.spN) { rd.sp = ((+rd.sp * rd.spN + v.speed) / (rd.spN + 1)).toFixed(2); rd.spN++; rd.chk.sp = rd.chk.sp || chk.has('speed'); }
+  } else if (rd.sp === '') rd.chk.sp = true;
+  if (photoId) { rd.ph = rd.ph || {}; rd.ph[sensor] = photoId; }
+  ui.reading[run.id] = k;
+  batch.lines.push(`<b>${sensor}</b> ${esc(rd[sensor].a || '?')} mm/s ∠${esc(rd[sensor].p || '?')}°${v.speed != null ? ` · ${v.speed.toFixed(2)} Hz` : ''}${run.rd.length > 1 ? ` (reading ${k + 1})` : ''}`);
+  if (r.check.length) batch.checks++;
+}
+async function readPhotos(files) {
+  if (!files.length) return;
+  const j = job(), run = curRun();
+  const batch = { jobId: j.id, runId: run.id, before: JSON.parse(JSON.stringify(run.rd)), photos: [], lines: [], warn: [], checks: 0, start: Math.min(ui.reading[run.id] || 0, run.rd.length - 1) };
+  ui.batch = null; ui.photoMsg = null;
+  photoProgress('Starting…', 0.02);
+  let P;
+  try { P = await import('./photo.js'); }
+  catch (e) { photoBox('Could not load the photo reader. Check the internet connection the first time you use it.', 'warn'); return; }
+  for (let i = 0; i < files.length; i++) {
+    const tag = files.length > 1 ? `Photo ${i + 1} of ${files.length}: ` : '';
+    let r;
+    try { r = await P.readPhoto(files[i], (p, text) => photoProgress(tag + text, p)); }
+    catch (e) { batch.warn.push(`${tag}could not read this photo${navigator.onLine ? '' : ' (the reader needs internet the first time)'}.`); continue; }
+    if (!r.ok) { batch.warn.push(tag + REASON[r.reason]); continue; }
+    let sensor = r.title.sensor;
+    if (!sensor) sensor = await askSensor(tag, r);
+    if (!sensor) { batch.warn.push(tag + 'skipped.'); continue; }
+    const id = await P.savePhoto(r.blob).catch(() => null);
+    if (id) batch.photos.push(id);
+    applyReading(run, sensor, r, id, batch);
+    const mm = runMismatch(run, r.title.run); if (mm) batch.warn.push(tag + mm);
+  }
+  persist();
+  let html = '';
+  if (batch.lines.length) html += `<div><b>Filled from photo${batch.lines.length > 1 ? 's' : ''}:</b> ${batch.lines.join(' · ')}</div>${batch.checks ? '<div>Orange boxes: please check them against the photo.</div>' : ''}`;
+  if (batch.warn.length) html += batch.warn.map(w => `<div class="b">${esc(w)}</div>`).join('');
+  html += `<div class="btns">${batch.lines.length ? '<button data-act="undophoto">Undo</button><button class="pri" data-act="okphoto">Looks right</button>' : '<button data-act="okphoto">OK</button>'}</div>`;
+  ui.batch = batch.lines.length ? batch : null;
+  ui.photoMsg = { runId: run.id, html: `<div class="pm ${batch.warn.length ? 'warn' : 'ok'}">${html}</div>` };
+  render();
 }
 
 // ---------- events ----------
@@ -457,7 +554,7 @@ document.addEventListener('click', e => {
     case 'dupjob': { const c = JSON.parse(JSON.stringify(j)); c.id = S.uid(); c.name += ' (copy)'; st.jobs.unshift(c); st.cur = c.id; persist(); show(); break; }
     case 'deljob':
       if (ui.delArm !== 'job') { ui.delArm = 'job'; renderSheet(); break; }
-      ui.delArm = null; st.jobs = st.jobs.filter(x => x.id !== j.id); if (!st.jobs.length) st.jobs.push(S.newJob()); st.cur = st.jobs[0].id; persist(); show(); break;
+      ui.delArm = null; dropPhotos(j.runs.flatMap(runPhotos)); st.jobs = st.jobs.filter(x => x.id !== j.id); if (!st.jobs.length) st.jobs.push(S.newJob()); st.cur = st.jobs[0].id; persist(); show(); break;
     case 'export': S.exportJob(j); break;
     case 'selrun': j.sel[ui.page] = b.dataset.id; persist(); render(); break;
     case 'newrun': {
@@ -468,12 +565,12 @@ document.addEventListener('click', e => {
     case 'delrun': {
       const r = selRun(j, ui.page);
       if (ui.delArm !== r.id) { ui.delArm = r.id; render(); break; }
-      ui.delArm = null; j.runs = j.runs.filter(x => x.id !== r.id); delete j.sel[ui.page]; persist(); render(); break;
+      ui.delArm = null; dropPhotos(runPhotos(r)); j.runs = j.runs.filter(x => x.id !== r.id); delete j.sel[ui.page]; persist(); render(); break;
     }
     case 'use': { const r = selRun(j, ui.page); r.use = r.use === false; persist(); render(); break; }
     case 'rdi': { const r = curRun(); ui.reading[r.id] = +b.dataset.i; render(); break; }
     case 'rdadd': { const r = curRun(); const prev = r.rd[r.rd.length - 1]; r.rd.push({ ...S.blankReading(), sp: prev?.sp || '' }); ui.reading[r.id] = r.rd.length - 1; persist(); render(); break; }
-    case 'rddel': { const r = curRun(); if (r.rd.length > 1) { r.rd.splice(ui.reading[r.id] || 0, 1); ui.reading[r.id] = 0; persist(); render(); } break; }
+    case 'rddel': { const r = curRun(); if (r.rd.length > 1) { const [gone] = r.rd.splice(ui.reading[r.id] || 0, 1); dropPhotos(Object.values(gone.ph || {})); ui.reading[r.id] = 0; persist(); render(); } break; }
     case 'wdel': { const r = selRun(j, ui.page); r.w.splice(+b.dataset.i, 1); persist(); render(); break; }
     case 'asplit': j.sim.addSplit = b.dataset.v === '1'; persist(); document.querySelectorAll('[data-act="asplit"]').forEach(x => x.classList.toggle('on', x === b)); break;
     case 'ssplit': j.sim.split = b.dataset.v === '1'; persist(); document.querySelectorAll('[data-act="ssplit"]').forEach(x => x.classList.toggle('on', x === b)); refresh(); break;
@@ -501,6 +598,18 @@ document.addEventListener('click', e => {
       }
       addWeights(r, ws); j.sim.w = '0'; ui.panel[ui.page] = 0; persist(); render(); break;
     }
+    case 'pickV': case 'pickH': case 'pickNone': { const f = sensorWait; sensorWait = null; f?.(a === 'pickV' ? 'V' : a === 'pickH' ? 'H' : null); break; }
+    case 'undophoto': {
+      const b = ui.batch; ui.batch = null; ui.photoMsg = null;
+      if (b) { const r = st.jobs.find(x => x.id === b.jobId)?.runs.find(x => x.id === b.runId); if (r) r.rd = b.before; dropPhotos(b.photos); persist(); }
+      render(); break;
+    }
+    case 'okphoto': {
+      const b = ui.batch; ui.batch = null; ui.photoMsg = null;
+      if (b) { const r = st.jobs.find(x => x.id === b.jobId)?.runs.find(x => x.id === b.runId); r?.rd.forEach(rd => { delete rd.chk; }); persist(); }
+      render(); break;
+    }
+    case 'viewphoto': ui.sheet = 'photo'; ui.photo = { id: b.dataset.id, k: b.dataset.k }; renderSheet(); break;
     case 'maketrial': {
       const r = S.newRun('trial', nextName(j, 'trial'), [{ m: b.dataset.m, v: b.dataset.v }]); j.runs.push(r); j.sel.trial = r.id; ui.panel.trial = 1; persist(); render(); break;
     }
@@ -512,14 +621,21 @@ function curRun() { const j = job(); return ui.page === 'lab' ? freeRun(j) : sel
 document.addEventListener('input', e => {
   const t = e.target, a = t.dataset.act; if (!a) return;
   const j = job();
-  if (a === 'rd') { const r = curRun(), i = ui.reading[r.id] || 0; if (t.dataset.k === 'sp') r.rd[i].sp = t.value; else r.rd[i][t.dataset.k][t.dataset.f] = t.value; persist(); refresh(); }
+  if (a === 'rd') {
+    const r = curRun(), i = ui.reading[r.id] || 0, rd = r.rd[i], k = t.dataset.k;
+    if (k === 'sp') { rd.sp = t.value; rd.spN = 0; if (rd.chk) rd.chk.sp = false; }
+    else { rd[k][t.dataset.f] = t.value; if (rd.chk?.[k]) rd.chk[k][t.dataset.f] = false; }
+    t.classList.remove('chk'); persist(); refresh();
+  }
   else if (a === 'w') { const r = selRun(j, ui.page); r.w[+t.dataset.i][t.dataset.f] = t.value; persist(); refresh(); }
   else if (a === 'sim') { j.sim[t.dataset.f] = t.value; persist(); refresh(); }
   else if (a === 'cfgin') { j.cfg[t.dataset.f] = t.value; persist(); const hz = $('hz'); if (hz && t.dataset.f === 'rpm') hz.textContent = M.num(t.value) ? `= ${fmt(M.num(t.value) / 60)} Hz` : ''; render(); }
   else if (a === 'job') { j[t.dataset.f] = t.value; persist(); render(); }
 });
 document.addEventListener('change', async e => {
-  const t = e.target; if (t.dataset.act !== 'import' || !t.files?.[0]) return;
+  const t = e.target;
+  if (t.dataset.act === 'photo') { const files = [...(t.files || [])]; t.value = ''; readPhotos(files); return; }
+  if (t.dataset.act !== 'import' || !t.files?.[0]) return;
   try { const jb = await S.importJob(t.files[0]); st.jobs.unshift(jb); st.cur = jb.id; persist(); ui.sheet = null; show(); }
   catch (err) { alert('Could not import: ' + err.message); }
 });

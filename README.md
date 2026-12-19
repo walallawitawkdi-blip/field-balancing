@@ -11,7 +11,8 @@ On Android, open the link in Chrome and choose **Add to Home screen**. After the
 - **Rotor lab** – the free run. Rotor drawing with tacho, V and H positions, the readings as markers, and the estimated heavy spot from each sensor. Checks: V and H agreement, amplitude ratio, ISO 10816-3 / 20816-3 zone, speed. Suggests a trial weight (10% of rotor weight as force, 5% above 3600 rpm) and the safer side to put it.
 - **Trial** – Trial 1, Trial 2, … Swipe right for the weights on the rotor during that run, left for the simulation. 30/30 rule check and a next-trial suggestion when the effect is too small.
 - **Correction** – Correction, Trim 1, Trim 2, … Same layout. Tells you what to add next (or what to replace everything with), and the balance quality grade reached.
-- **Job, Practice, Rules** – coming in the next stages (analyzer photo reading, PDF report, practice rotor).
+- **Reading from photos** – on any run, tap **Take photo** (or **Choose photos** to pick several) with the analyzer on the measurement screen. The app finds the screen, turns it upright, reads Amplitude, Phase and Speed, tells V from H by the point name (…HVCC / …VVCC) and fills the reading. Values it is unsure of get an orange box; **Undo** puts everything back. Tap the camera icon on V or H to see the photo next to the values. It warns when the photo is from a different run.
+- **Job, Practice, Rules** – coming in the next stages (PDF report, practice rotor, rules).
 
 Top of every page: **Rotor / Side** (rotor drawing with unbalance arrows, or the two analyzer-style polar plots) and **Measured / Sensor offset** (phase as measured, or with the sensor angle removed so V and H can be compared).
 
@@ -27,9 +28,13 @@ The angle convention was checked against real jobs balanced with the Falcon: wit
 
 References: influence-coefficient and least-squares balancing (Goodman 1964); ISO 21940-11 balance quality grades (Uper = 9549 · G · M / n, g·mm); ISO 21940-13 field balancing procedure; ISO 10816-3 / ISO 20816-3 vibration zones.
 
+## Photo reading
+
+The text reading runs on the phone itself (Tesseract, an open-source OCR engine, in `vendor/tesseract`). Nothing is sent anywhere. The first photo needs internet to download the reader (about 7 MB); after that it works offline. It reads the Falcon / OnePROD measurement screen; other screens (definition, computation, setup) are refused. Each photo is kept on the phone as an upright picture of the screen, linked to its reading.
+
 ## Your data
 
-Jobs are saved only on the phone that made them (browser storage). Use the folder button → **Export job file** to back up a job or send it to a colleague, and **Import job file** to open one. Nothing is uploaded anywhere.
+Jobs are saved only on the phone that made them (browser storage). Use the folder button → **Export job file** to back up a job or send it to a colleague, and **Import job file** to open one. Photos stay on the phone and are not in the job file. Nothing is uploaded anywhere.
 
 ## Updating the app
 
