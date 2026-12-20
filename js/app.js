@@ -4,7 +4,7 @@ import * as D from './draw.js';
 const esc = D.esc;
 
 let st = S.load();
-const ui = { page: 'lab', view: 'rotor', offset: false, panel: { trial: 1, corr: 1 }, sheet: null, reading: {}, delArm: null };
+const ui = { page: 'lab', view: 'rotor', offset: false, panel: { trial: 1, corr: 1 }, sheet: null, reading: {}, delArm: null, simInit: {}, flash: '' };
 const job = () => st.jobs.find(j => j.id === st.cur);
 const persist = () => S.save(st);
 const $ = id => document.getElementById(id);
@@ -81,16 +81,48 @@ function render() {
   <div class="sum">${esc(summary(j))}</div>
   <main>${body}</main>
   <nav class="tabs">${PAGES.map(([k, t]) => `<button data-act="page" data-v="${k}" class="${k === ui.page ? 'on' : ''}">${ICON[k]}<span>${t}</span></button>`).join('')}</nav>`;
+  const bar = document.querySelector('.bar');
+  if (bar) document.documentElement.style.setProperty('--hdr', bar.offsetHeight + 'px');
   const sw = $('sw');
   if (sw) {
     const idx = ui.panel[ui.page] ?? 1;
+    if (idx === 2) startSim(j, ui.page, selRun(j, ui.page));
     requestAnimationFrame(() => { sw.scrollLeft = idx * sw.clientWidth; });
     sw.addEventListener('scroll', () => {
       const p = Math.round(sw.scrollLeft / Math.max(1, sw.clientWidth));
-      if (p !== ui.panel[ui.page]) { ui.panel[ui.page] = p; dots(); refresh(); }
+      if (p !== ui.panel[ui.page]) {
+        ui.panel[ui.page] = p;
+        if (p === 2) startSim(job(), ui.page, selRun(job(), ui.page));
+        dots(); refresh();
+      }
     }, { passive: true });
   }
+  if (ui.flash) { ui.flash = ''; setTimeout(() => document.querySelector('.flash')?.remove(), 6000); }
   refresh();
+}
+// The simulation opens with something to look at: on the Trial page the trial weight,
+// on the Correction page the suggested next change (only the first time for each run).
+function startSim(j, page, run) {
+  const key = page + ':' + run.id; if (ui.simInit[key]) return; ui.simInit[key] = true;
+  const mdl = model(), g = mdl.g;
+  let W = null;
+  if (page === 'trial' && run.w.length) W = M.runWeight(run, g);
+  else if (mdl.fit.ok) { const last = latestCorr(j); W = M.sub(mdl.fit.Wbest, page === 'corr' && last ? M.runWeight(last, g) : M.Z); }
+  if (!W || !(M.mag(W) > 0.01)) return;
+  setSim(j, g, W);
+}
+function simMax(j, g) {
+  const fit = M.fitJob(j);
+  const big = Math.max(...j.runs.map(r => M.mag(M.runWeight(r, g))), fit.ok ? M.mag(fit.Wbest) : 0);
+  return Math.max(10, D.niceG(big * 2));
+}
+function setSim(j, g, W) {
+  const max = simMax(j, g);
+  j.sim.w = String(Math.min(max, Math.round(M.mag(W) * 10) / 10));
+  j.sim.v = String(Math.round(vaneOf(g, W) * 20) / 20 % g.N);
+  const a = $('sw_w'), b = $('sw_p');
+  if (a) { a.max = max; a.value = j.sim.w; } if (b) b.value = j.sim.v;
+  persist();
 }
 // render() redraws the page only, so typing in the Configuration sheet keeps its focus.
 function show() { render(); renderSheet(); }
@@ -152,7 +184,7 @@ function weightsPanel(j, run, page) {
 
 // ---------- simulation panel ----------
 function simPanel(j, page, g) {
-  const maxW = 25;
+  const maxW = simMax(j, g);
   const w = M.num(j.sim.w) || 0, v = M.num(j.sim.v) || 0;
   return `<div class="card"><div class="ch"><span class="ct">Simulation</span><span class="sub" id="simbase"></span></div>
    <label class="sl">Weight<input type="range" data-act="sim" data-f="w" id="sw_w" min="0" max="${maxW}" step="0.1" value="${w}"><b id="sw_wo"></b></label>
@@ -174,7 +206,7 @@ function pageRuns(j, page) {
   const addLabel = page === 'trial' ? '+ Trial' : (runsOf(j, ['corr']).length ? '+ Trim' : '+ Correction');
   const chips = `<div class="chips">${list.map(r => `<button data-act="selrun" data-id="${r.id}" class="${r.id === run.id ? 'on' : ''} ${r.use === false ? 'off' : ''}">${esc(r.name)}</button>`).join('')}<button data-act="newrun">${addLabel}</button>${list.length > 1 ? `<button data-act="delrun" class="del">${ui.delArm === run.id ? 'Tap again to delete' : 'Delete run'}</button>` : ''}</div>`;
   const useBtn = `<button class="use ${run.use === false ? 'offb' : ''}" data-act="use">${run.use === false ? 'excluded' : 'in fit'}</button>`;
-  return topArea() + chips + `<div class="sw" id="sw">
+  return topArea() + (ui.flash ? `<div class="flash">${esc(ui.flash)}</div>` : '') + chips + `<div class="sw" id="sw">
     <div class="pg">${weightsPanel(j, run, page)}</div>
     <div class="pg">${readingsCard(j, run, { left: '<span class="hint">» weights</span>', right: useBtn, after: '<div class="note" id="advice"></div><div class="hint2">« swipe left to simulate</div>' })}</div>
     <div class="pg">${simPanel(j, page, g)}</div></div>
@@ -282,7 +314,7 @@ function refreshRuns(mdl) {
       const remG = M.mag(M.sub(M.runWeight(last, g), fit.Wbest)), G = M.num(c.G);
       ga = M.gradeAchieved(remG * r, c); okG = ga != null && G && ga <= G;
     }
-    const tiny = M.roundTo(sug.m, step) < step - 1e-9;
+    const tiny = M.roundTo(sug.m, step) < step - 1e-9 || !M.split(sug.m, sug.v, g.N, step).some(x => x.m > 1e-9);
     let line = `${confTag} Fitted from <b>${fit.runsUsed} runs</b>. `;
     if (okG) line += `<b class="g">Within G${esc(c.G)}: quality grade ≈ ${fmt(ga, 2)} after ${esc(last.name)}. You can stop here.</b> `;
     if (tiny) line += `The next change would be only ${fmt(sug.m, 2)} g at vane ${fmt(sug.v, 2)}, smaller than your smallest weight (${fg(step)} g).`;
@@ -359,7 +391,7 @@ function refreshRuns(mdl) {
     }
     const safe = $('sw_safe');
     if (p && worst) { const z = M.zoneOf(worst, c); safe.innerHTML = `<span class="${z === 'D' ? 'b' : 'g'}">Worst case ≈ ${fmt(worst, 1)} mm/s on ${worstK} (zone ${z})${z === 'D' ? ' — check before fitting this weight' : ''}</span>`; }
-    else safe.textContent = fit.ok ? '' : 'Needs the free run and one weighted run.';
+    else safe.textContent = fit.ok ? '' : 'To simulate, the app needs the free run and one run with a weight: add the trial weight (swipe right) and the trial run readings.';
     const fb = document.querySelector('[data-act="fill"]');
     if (fb && sug) fb.textContent = page === 'corr' ? `Fill with suggestion (add ${fmt(sug.m, 1)} g · vane ${fmt(sug.v, 2)})` : `Fill with suggestion (${fmt(sug.bm, 1)} g · vane ${fmt(sug.bv, 2)})`;
   }
@@ -584,19 +616,28 @@ document.addEventListener('click', e => {
     case 'fill': {
       const mdl = model(); if (!mdl.fit.ok) break;
       const W_now = ui.page === 'corr' ? (latestCorr(j) ? M.runWeight(latestCorr(j), mdl.g) : M.Z) : M.Z;
-      const chg = M.sub(mdl.fit.Wbest, W_now);
-      j.sim.w = String(Math.min(25, Math.round(M.mag(chg) * 10) / 10)); j.sim.v = String(Math.round(vaneOf(mdl.g, chg) * 20) / 20);
-      $('sw_w').value = j.sim.w; $('sw_p').value = j.sim.v; persist(); refresh(); break;
+      setSim(j, mdl.g, M.sub(mdl.fit.Wbest, W_now)); refresh(); break;
     }
     case 'addsim': {
       const g = M.geom(j.cfg), ws = simWeights(j, g, M.weightStep(j.cfg)); if (!ws.length) break;
-      let r = selRun(j, ui.page);
-      if (M.runHasReadings(r)) {
-        const type = ui.page === 'trial' ? 'trial' : (runsOf(j, ['corr']).length ? 'trim' : 'corr');
-        const base = ui.page === 'corr' ? (latestCorr(j)?.w || []) : [];
-        r = S.newRun(type, nextName(j, type), base); j.runs.push(r); j.sel[ui.page] = r.id;
+      const cur = selRun(j, ui.page);
+      let target = cur;
+      if (M.runHasReadings(cur) && cur.w.length) {
+        // this run was measured with its own weights, so the new weight is for the next run
+        const last = latestCorr(j);
+        if (last && last.id !== cur.id && !M.runHasReadings(last)) target = last;
+        else {
+          const type = runsOf(j, ['corr']).length ? 'trim' : 'corr';
+          // Trial page: trial weights removed. Correction page: added to the weights now on the rotor.
+          target = S.newRun(type, nextName(j, type), ui.page === 'trial' ? [] : (last?.w || []));
+          j.runs.push(target);
+        }
       }
-      addWeights(r, ws); j.sim.w = '0'; ui.panel[ui.page] = 0; persist(); render(); break;
+      addWeights(target, ws);
+      const what = ws.map(x => `${fg(x.m)} g on ${Math.round(x.v * 100) / 100}`).join(' + ');
+      if (target === cur) ui.flash = `Added ${what} to ${cur.name}.`;
+      else { ui.flash = `Added ${what} to ${target.name}, the next run after ${cur.name}.`; ui.page = 'corr'; j.sel.corr = target.id; }
+      ui.panel[ui.page] = 0; window.scrollTo(0, 0); persist(); render(); break;
     }
     case 'pickV': case 'pickH': case 'pickNone': { const f = sensorWait; sensorWait = null; f?.(a === 'pickV' ? 'V' : a === 'pickH' ? 'H' : null); break; }
     case 'undophoto': {
