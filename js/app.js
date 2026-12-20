@@ -191,6 +191,7 @@ function simPanel(j, page, g) {
    <label class="sl">Position<input type="range" data-act="sim" data-f="v" id="sw_p" min="0" max="${(g.N - 0.05).toFixed(2)}" step="0.05" value="${v}"><b id="sw_po"></b></label>
    <div class="row"><div class="seg sm"><button data-act="ssplit" data-v="0" class="${!j.sim.split ? 'on' : ''}">Exact</button><button data-act="ssplit" data-v="1" class="${j.sim.split ? 'on' : ''}">Split</button></div><span class="note" id="sw_split"></span></div>
    <div class="two">${['V', 'H'].map(k => `<div class="blk"><div class="hd" style="background:${k === 'V' ? '#f2c200' : '#9FE1CB'};color:${k === 'V' ? '#1b1600' : '#04342C'}">${k} predicted</div><div class="r">Amplitude<b id="p${k}a">–</b></div><div class="r">Phase<b id="p${k}p">–</b></div><div class="r">vs free<b id="p${k}c">–</b></div></div>`).join('')}</div>
+   <div class="note" id="sw_move"></div>
    <div class="note" id="sw_safe"></div>
    <div class="btns"><button data-act="fill">Fill with suggestion</button><button class="pri" data-act="addsim">Add to weights</button></div></div>`;
 }
@@ -287,12 +288,14 @@ function refreshRuns(mdl) {
     extra.push({ v: sug.v, c: '#D85A30', lab: `${page === 'trial' ? '' : '+'}${fmt(sug.m, 1)} g` });
     if (page === 'trial') extra.push({ v: sug.mirror, c: '#D85A30', lab: '', o: 0.3 });
   }
+  const trialW = page === 'trial' && run.w.length ? M.runWeight(run, g) : null;
+  const arc = panel === 2 && trialW && M.mag(trialW) > 0 && simW.length ? { from: vaneOf(g, trialW), to: vaneOf(g, S) } : null;
   if (ui.view === 'rotor') {
-    $('disp').innerHTML = D.rotorArrows(j, fit, { W: Wtop, weights: wlist, extra, scaleG });
-    $('legend').innerHTML = fit.ok ? '<span style="color:#5E5E5E">━ unbalance as found</span> · <span style="color:#D85A30">━ weights</span> · <span style="color:#0F6E56">┅ remaining</span>' : '';
+    $('disp').innerHTML = D.rotorArrows(j, fit, { W: Wtop, weights: wlist, extra, scaleG, arc });
+    $('legend').innerHTML = fit.ok ? '<span style="color:#5E5E5E">━ O unbalance as found</span> · <span style="color:#D85A30">━ weights</span> · <span style="color:#0F6E56">┅ R left over</span>' : '';
   } else {
-    $('disp').innerHTML = D.sideArrows(j, fit, Wtop, ui.offset, runLabel);
-    $('legend').innerHTML = 'dots = measured runs · <span style="color:#5E5E5E">━ fitted free run</span> · <span style="color:#D85A30">━ weights</span> · <span style="color:#0F6E56">┅ predicted</span>';
+    $('disp').innerHTML = D.sideArrows(j, fit, Wtop, ui.offset, runLabel, { dots: panel !== 2 });
+    $('legend').innerHTML = '<span style="color:#5E5E5E">━ O free run</span> · <span style="color:#D85A30">━ weight effect</span> · <span style="color:#0F6E56">┅ R result</span>' + (panel === 2 ? '' : ' · ○ measured runs');
   }
   // message
   const msg = [];
@@ -388,6 +391,14 @@ function refreshRuns(mdl) {
         const sens = fit.sensors[k], unc = { High: 0.1, Medium: 0.2, Low: 0.35 }[conf.level] * M.mag(M.mul(sens.a, S)) + (sens.nRows >= 3 ? sens.rms : 0);
         const wc = M.mag(v) + unc; if (wc > worst) { worst = wc; worstK = k; }
       }
+    }
+    const mv = $('sw_move');
+    if (mv) {
+      if (trialW && M.mag(trialW) > 0 && simW.length && M.mag(S) > 0) {
+        const dv = ((vaneOf(g, S) - vaneOf(g, trialW)) % g.N + 1.5 * g.N) % g.N - g.N / 2;
+        const turn = ((M.ang(S) - M.ang(trialW)) % 360 + 540) % 360 - 180, k = M.mag(S) / M.mag(trialW);
+        mv.innerHTML = `Weight moved <b>${dv >= 0 ? '+' : ''}${fmt(dv, 2)} vanes</b> from the trial position, size <b>× ${fmt(k, 2)}</b>. The red effect arrows turn <b>${turn >= 0 ? '+' : ''}${fmt(turn, 0)}°</b> (${Math.abs(turn) < 0.5 ? 'not turned' : turn > 0 ? 'clockwise on the plot, phase up' : 'anticlockwise on the plot, phase down'}) and are × ${fmt(k, 2)} as long. O stays fixed.`;
+      } else mv.textContent = '';
     }
     const safe = $('sw_safe');
     if (p && worst) { const z = M.zoneOf(worst, c); safe.innerHTML = `<span class="${z === 'D' ? 'b' : 'g'}">Worst case ≈ ${fmt(worst, 1)} mm/s on ${worstK} (zone ${z})${z === 'D' ? ' — check before fitting this weight' : ''}</span>`; }
