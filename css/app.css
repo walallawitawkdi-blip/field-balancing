@@ -129,3 +129,32 @@ input.chk { border: 2px solid #EF9F27 !important; background: #FFF4E5 !important
 .phbtn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: rgba(255, 255, 255, .7); color: var(--ink); border-radius: 4px; width: 30px; height: 24px; display: grid; place-items: center; padding: 0; }
 .photoview img { width: 100%; display: block; background: #222; min-height: 120px; }
 .flash { margin: 6px 10px 0; background: var(--okbg); color: var(--ok); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+
+/* ---------- tablets ---------- */
+.left, .right { display: contents; }   /* phones: the page is one column, exactly as before */
+@media (min-width: 600px) {
+  #app, .tabs { max-width: 1000px; }
+  .tabs button { font-size: 12px; }
+}
+/* tablet held upright: one column, bigger drawing */
+@media (min-width: 600px) and (orientation: portrait) {
+  #disp > svg { height: min(460px, 36vh); }
+  .discs svg { max-height: 30vh; }
+}
+/* tablet on its side (and wide screens): drawing on the left stays put, cards on the right */
+@media (min-width: 900px) and (orientation: landscape) {
+  #app, .tabs { max-width: none; }
+  main.cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 16px; padding: 0 12px; align-items: start; }
+  main.cols .left { display: block; position: sticky; top: var(--hdr, 62px); max-height: calc(100vh - var(--hdr, 62px) - var(--tabs, 56px)); overflow-y: auto; }
+  main.cols .right { display: block; min-width: 0; padding-top: 4px; }
+  main.cols .area { position: relative; top: 0; border-bottom: 0; background: transparent; }
+  main.cols #disp > svg { height: clamp(260px, calc(100vh - var(--hdr, 62px) - var(--tabs, 56px) - 150px), 640px); }
+  main.cols .discs svg { max-height: clamp(200px, calc(100vh - var(--hdr, 62px) - var(--tabs, 56px) - 230px), 460px); }
+  main.cols .msg { padding: 4px 4px 10px; }
+  main.cols .right .card { margin: 8px 0; }
+  main.cols .right .pg .card { margin: 0; }
+  main.cols .pg { padding: 0 2px; }
+  main.cols .chips, main.cols .flash { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+  main.one { max-width: 760px; margin: 0 auto; }
+  .sheet { max-width: 640px; border-radius: 14px; margin-bottom: 2vh; }
+}

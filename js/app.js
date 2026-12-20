@@ -71,18 +71,19 @@ const sumW = (g, ws) => ws.reduce((s, x) => M.add(s, g.wv(x.m, x.v)), M.Z);
 function render() {
   const j = job();
   document.title = `${PAGES.find(p => p[0] === ui.page)[1]} · Field balancing`;
-  let body = '';
-  if (ui.page === 'lab') body = pageLab(j);
-  else if (ui.page === 'trial' || ui.page === 'corr') body = pageRuns(j, ui.page);
-  else body = pagePlaceholder(ui.page);
+  let b;
+  if (ui.page === 'lab') b = pageLab(j);
+  else if (ui.page === 'trial' || ui.page === 'corr') b = pageRuns(j, ui.page);
+  else b = pagePlaceholder(ui.page);
+  // phones: one column (the drawing stays at the top). Tablets in landscape: drawing left, cards right (see app.css).
+  const body = b.left ? `<main class="cols"><div class="left">${b.left}</div><div class="right">${b.right}</div></main>` : `<main class="one">${b.right}</main>`;
   $('app').innerHTML = `
   <header class="bar"><div class="ttl"><div class="t1">${PAGES.find(p => p[0] === ui.page)[1]}</div><div class="t2">${esc(j.name)} · ${esc(j.date)}</div></div>
    <button class="cfg" data-act="cfg">${ICON.gear}<span>Configuration</span></button><button class="ib" data-act="jobs" aria-label="Jobs">${ICON.folder}</button></header>
   <div class="sum">${esc(summary(j))}</div>
-  <main>${body}</main>
+  ${body}
   <nav class="tabs">${PAGES.map(([k, t]) => `<button data-act="page" data-v="${k}" class="${k === ui.page ? 'on' : ''}">${ICON[k]}<span>${t}</span></button>`).join('')}</nav>`;
-  const bar = document.querySelector('.bar');
-  if (bar) document.documentElement.style.setProperty('--hdr', bar.offsetHeight + 'px');
+  sizes();
   const sw = $('sw');
   if (sw) {
     const idx = ui.panel[ui.page] ?? 1;
@@ -102,6 +103,19 @@ function render() {
 }
 // The simulation opens with something to look at: on the Trial page the trial weight,
 // on the Correction page the suggested next change (only the first time for each run).
+function sizes() {
+  const bar = document.querySelector('.bar'), tabs = document.querySelector('.tabs'), root = document.documentElement.style;
+  if (bar) root.setProperty('--hdr', bar.offsetHeight + 'px');
+  if (tabs) root.setProperty('--tabs', tabs.offsetHeight + 'px');
+}
+let resizeT = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => {
+    sizes();
+    const sw = $('sw'); if (sw) sw.scrollLeft = (ui.panel[ui.page] ?? 1) * sw.clientWidth;
+  }, 150);
+});
 function startSim(j, page, run) {
   const key = page + ':' + run.id; if (ui.simInit[key]) return; ui.simInit[key] = true;
   const mdl = model(), g = mdl.g;
@@ -199,7 +213,7 @@ function simPanel(j, page, g) {
 // ---------- pages ----------
 function pageLab(j) {
   const run = freeRun(j);
-  return topArea() + readingsCard(j, run, { after: `<button class="next" data-act="page" data-v="trial">Next: trial run →</button>` });
+  return { left: topArea(), right: readingsCard(j, run, { after: `<button class="next" data-act="page" data-v="trial">Next: trial run →</button>` }) };
 }
 function pageRuns(j, page) {
   const g = M.geom(j.cfg), run = selRun(j, page);
@@ -207,11 +221,11 @@ function pageRuns(j, page) {
   const addLabel = page === 'trial' ? '+ Trial' : (runsOf(j, ['corr']).length ? '+ Trim' : '+ Correction');
   const chips = `<div class="chips">${list.map(r => `<button data-act="selrun" data-id="${r.id}" class="${r.id === run.id ? 'on' : ''} ${r.use === false ? 'off' : ''}">${esc(r.name)}</button>`).join('')}<button data-act="newrun">${addLabel}</button>${list.length > 1 ? `<button data-act="delrun" class="del">${ui.delArm === run.id ? 'Tap again to delete' : 'Delete run'}</button>` : ''}</div>`;
   const useBtn = `<button class="use ${run.use === false ? 'offb' : ''}" data-act="use">${run.use === false ? 'excluded' : 'in fit'}</button>`;
-  return topArea() + (ui.flash ? `<div class="flash">${esc(ui.flash)}</div>` : '') + chips + `<div class="sw" id="sw">
+  return { left: topArea(), right: (ui.flash ? `<div class="flash">${esc(ui.flash)}</div>` : '') + chips + `<div class="sw" id="sw">
     <div class="pg">${weightsPanel(j, run, page)}</div>
     <div class="pg">${readingsCard(j, run, { left: '<span class="hint">» weights</span>', right: useBtn, after: '<div class="note" id="advice"></div><div class="hint2">« swipe left to simulate</div>' })}</div>
     <div class="pg">${simPanel(j, page, g)}</div></div>
-    <div class="dots"><span></span><span class="on"></span><span></span></div>`;
+    <div class="dots"><span></span><span class="on"></span><span></span></div>` };
 }
 function pagePlaceholder(p) {
   const txt = {
@@ -219,7 +233,7 @@ function pagePlaceholder(p) {
     practice: ['Practice rotor', 'Coming in Stage 3: a virtual machine with a hidden unbalance to practise balancing.'],
     rules: ['Field rules', 'Coming in Stage 3: the rules we worked out — sensor offset, direction, mirror, 30/30, speed, ISO limits.'],
   }[p];
-  return `<div class="card pad"><h2>${txt[0]}</h2><p>${txt[1]}</p><p class="note">For now you can back up or share a job from the folder button at the top (Export / Import).</p></div>`;
+  return { left: '', right: `<div class="card pad"><h2>${txt[0]}</h2><p>${txt[1]}</p><p class="note">For now you can back up or share a job from the folder button at the top (Export / Import).</p></div>` };
 }
 
 // ---------- refresh (no structural change) ----------

@@ -1,5 +1,5 @@
 // Offline support: keep the app files on the phone. Bump VERSION when files change.
-const VERSION = 'fb-stage1-v4';
+const VERSION = 'fb-stage1-v5';
 const FILES = ['./', './index.html', './css/app.css', './js/app.js', './js/cmath.js', './js/store.js', './js/draw.js', './js/ocr.js', './js/photo.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 // The photo reader (vendor/tesseract, about 7 MB) is fetched the first time it is used, then served from the cache.
 const READER = 'fb-reader-v7.0.0';
